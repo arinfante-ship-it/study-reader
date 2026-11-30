@@ -1,0 +1,115 @@
+// Small, safe pronunciation fixes applied just before speaking.
+// The text on screen is never changed.
+
+const ELEMENTS = new Set(
+  ('H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe ' +
+    'Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr').split(' ')
+);
+
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+function cardinal(n: number): string {
+  if (n < 20) return ONES[n];
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '');
+  if (n < 1000) return ONES[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' + cardinal(n % 100) : '');
+  return String(n);
+}
+
+const ORD_IRREGULAR: Record<string, string> = { one: 'first', two: 'second', three: 'third', five: 'fifth', eight: 'eighth', nine: 'ninth', twelve: 'twelfth' };
+
+export function ordinal(n: number): string {
+  const words = cardinal(n);
+  if (/\d/.test(words)) return words + 'th';
+  const m = words.match(/^(.*?)([a-z]+)$/)!;
+  const last = m[2];
+  let o: string;
+  if (ORD_IRREGULAR[last]) o = ORD_IRREGULAR[last];
+  else if (last.endsWith('y')) o = last.slice(0, -1) + 'ieth';
+  else o = last + 'th';
+  return m[1] + o;
+}
+
+const SUPERSCRIPTS: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-', '⁺': '+' };
+const SUBSCRIPTS: Record<string, string> = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9' };
+
+function powerPhrase(exp: string): string {
+  const neg = /^[-−–]/.test(exp);
+  const n = parseInt(exp.replace(/^[-−–+]/, ''), 10);
+  if (isNaN(n)) return '';
+  if (n === 2 && !neg) return 'ten squared';
+  if (n === 3 && !neg) return 'ten cubed';
+  return `ten to the ${neg ? 'negative ' : ''}${ordinal(n)}`;
+}
+
+/** Split "H2SO4" into element/count parts, or return null if it isn't a plausible formula. */
+function parseFormula(tok: string): string[] | null {
+  const parts = tok.match(/[A-Z][a-z]?|\d+/g);
+  if (!parts || parts.join('') !== tok) return null;
+  if (!/\d/.test(tok)) return null; // must contain a count, e.g. CO2 (keeps "NO", "US" etc. untouched)
+  if (/^\d/.test(tok)) return null;
+  for (const p of parts) if (!/^\d+$/.test(p) && !ELEMENTS.has(p)) return null;
+  return parts;
+}
+
+function speakFormula(parts: string[]): string {
+  return parts.map((p) => (/^\d+$/.test(p) ? p : p.toUpperCase().split('').join(' '))).join(' ');
+}
+
+const SYMBOLS: [RegExp, string][] = [
+  [/°\s?C\b/g, ' degrees Celsius'],
+  [/°\s?F\b/g, ' degrees Fahrenheit'],
+  [/°\s?K\b/g, ' kelvin'],
+  [/°/g, ' degrees'],
+  [/Δ/g, 'delta '],
+  [/δ/g, 'delta '],
+  [/±/g, ' plus or minus '],
+  [/≈/g, ' approximately '],
+  [/≠/g, ' not equal to '],
+  [/≤/g, ' less than or equal to '],
+  [/≥/g, ' greater than or equal to '],
+  [/→|⟶/g, ' yields '],
+  [/⇌|⇄/g, ' is in equilibrium with '],
+  [/÷/g, ' divided by '],
+  [/√/g, ' square root of '],
+  [/∞/g, ' infinity'],
+  [/∑/g, ' sum of '],
+  [/∫/g, ' integral of '],
+  [/α/g, 'alpha'],
+  [/β/g, 'beta'],
+  [/γ/g, 'gamma'],
+  [/λ/g, 'lambda'],
+  [/[μµ]/g, 'mu '],
+  [/π/g, 'pi'],
+  [/θ/g, 'theta'],
+  [/σ/g, 'sigma'],
+  [/Ω/g, ' ohms'],
+  [/ε/g, 'epsilon'],
+  [/ρ/g, 'rho'],
+  [/φ/g, 'phi'],
+  [/ω/g, 'omega'],
+];
+
+export function fixPronunciation(input: string): string {
+  let s = input;
+  s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g, (m) => '^' + m.split('').map((c) => SUPERSCRIPTS[c]).join(''));
+  s = s.replace(/[₀-₉]/g, (c) => SUBSCRIPTS[c]);
+
+  // Scientific notation: "6.02 × 10^23", "×10^-5", "x 10^23"
+  s = s.replace(/\s*[×x✕*]\s*10\s*\^\s*\(?\s*([-−–+]?\d{1,3})\)?/g, (_m, e) => {
+    const p = powerPhrase(e);
+    return p ? ` times ${p} ` : _m;
+  });
+  s = s.replace(/\b10\s*\^\s*\(?\s*([-−–+]?\d{1,3})\s*\)?/g, (_m, e) => (powerPhrase(e) ? powerPhrase(e) + ' ' : _m));
+
+  // Chemical formulas, letter by letter: CO2 → "C O 2", H2SO4 → "H 2 S O 4"
+  s = s.replace(/\b[A-Z][A-Za-z0-9]{1,15}\b/g, (tok) => {
+    const parts = parseFormula(tok);
+    return parts ? speakFormula(parts) : tok;
+  });
+
+  s = s.replace(/(\d)\s*×\s*(\d)/g, '$1 times $2');
+  s = s.replace(/×/g, ' times ');
+  for (const [re, rep] of SYMBOLS) s = s.replace(re, rep);
+  return s.replace(/\s{2,}/g, ' ').trim();
+}
