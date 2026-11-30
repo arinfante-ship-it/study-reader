@@ -46,14 +46,22 @@ function powerPhrase(exp: string): string {
 function parseFormula(tok: string): string[] | null {
   const parts = tok.match(/[A-Z][a-z]?|\d+/g);
   if (!parts || parts.join('') !== tok) return null;
-  if (!/\d/.test(tok)) return null; // must contain a count, e.g. CO2 (keeps "NO", "US" etc. untouched)
   if (/^\d/.test(tok)) return null;
   for (const p of parts) if (!/^\d+$/.test(p) && !ELEMENTS.has(p)) return null;
-  return parts;
+  // Needs a count (CO2) or a two-letter symbol among 2+ elements (NaCl, KCl, NaOH).
+  // All-caps words without numbers ("NO", "US", "HIS") are left alone, and so is any single
+  // symbol ("He", "In", "As"); no ordinary English word matches these rules.
+  if (/\d/.test(tok)) return parts;
+  if (parts.length >= 2 && /[a-z]/.test(tok)) return parts;
+  return null;
 }
 
+// The voice reads a lone "A" as the word "a" ("uh"); "eigh" makes it say the letter name "ay".
+const letterName = (c: string) => (c === 'A' ? 'eigh' : c);
+
+/** NaCl → "N eigh C L" (spoken "en ay see el"), H2SO4 → "H 2 S O 4". */
 function speakFormula(parts: string[]): string {
-  return parts.map((p) => (/^\d+$/.test(p) ? p : p.toUpperCase().split('').join(' '))).join(' ');
+  return parts.map((p) => (/^\d+$/.test(p) ? p : p.toUpperCase().split('').map(letterName).join(' '))).join(' ');
 }
 
 const SYMBOLS: [RegExp, string][] = [
