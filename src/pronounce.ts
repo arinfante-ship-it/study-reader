@@ -43,6 +43,10 @@ function powerPhrase(exp: string): string {
 }
 
 /** Split "H2SO4" into element/count parts, or return null if it isn't a plausible formula. */
+// Two-letter symbols that, standing alone, are much more likely to be a word or abbreviation
+// ("He said", "in", "as", "No.", "Th", "Fr.", "Md") or the unit pascal ("101 Pa").
+const LONE_SYMBOL_WORDS = new Set('He Be In As At No Am Re Er Es Ho La Mo Po Ba Ta Th Fr Md Pa'.split(' '));
+
 function parseFormula(tok: string): string[] | null {
   const parts = tok.match(/[A-Z][a-z]?|\d+/g);
   if (!parts || parts.join('') !== tok) return null;
@@ -53,6 +57,8 @@ function parseFormula(tok: string): string[] | null {
   // symbol ("He", "In", "As"); no ordinary English word matches these rules.
   if (/\d/.test(tok)) return parts;
   if (parts.length >= 2 && /[a-z]/.test(tok)) return parts;
+  // A lone two-letter symbol (Si, Fe, Mg) — unless it's an everyday word or abbreviation.
+  if (parts.length === 1 && tok.length === 2 && !LONE_SYMBOL_WORDS.has(tok)) return parts;
   return null;
 }
 
