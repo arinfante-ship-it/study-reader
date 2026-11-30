@@ -361,6 +361,8 @@ export class Player {
     for (const [k, c] of this.clips) {
       if (c.audio === this.current) continue;
       if (test(k)) {
+        c.audio.removeAttribute('src');
+        c.audio.load();
         URL.revokeObjectURL(c.url);
         this.clips.delete(k);
       }

@@ -35,7 +35,7 @@ export async function extractPdf(data: ArrayBuffer, onProgress: (page: number, t
 /** Group text items into lines, keeping the PDF's own reading order. */
 function toLines(items: Item[], pageHeight: number): RawLine[] {
   const lines: RawLine[] = [];
-  let cur: { parts: string[]; x: number; y: number; right: number; s: number } | null = null;
+  let cur: { parts: string[]; x: number; y: number; right: number; s: number; base: number } | null = null;
   const end = () => {
     if (cur) {
       const t = cur.parts.join('').replace(/\s+/g, ' ').trim();
@@ -53,14 +53,21 @@ function toLines(items: Item[], pageHeight: number): RawLine[] {
         // Same visual line? Allow small baseline shifts (sub/superscripts) but otherwise start a new line.
         end();
       }
-      if (!cur) cur = { parts: [], x, y, right: x, s: size };
+      const base = pageHeight - it.transform[5];
+      let str = it.str;
+      if (!cur) cur = { parts: [], x, y, right: x, s: size, base };
       else {
+        // Raised, smaller numbers are exponents (10²³ comes out of the PDF as "10" + raised "23").
+        if (size < cur.s * 0.85 && base < cur.base - cur.s * 0.2 && /^[-−–+]?\d{1,3}$/.test(str.trim())) str = '^' + str.trim();
         const gap = x - cur.right;
         const last = cur.parts[cur.parts.length - 1] ?? '';
-        if (gap > size * 0.15 && !/\s$/.test(last) && !/^\s/.test(it.str)) cur.parts.push(' ');
-        cur.s = Math.max(cur.s, size);
+        if (gap > size * 0.15 && !/\s$/.test(last) && !/^[\s^]/.test(str)) cur.parts.push(' ');
+        if (size > cur.s) {
+          cur.s = size;
+          cur.base = base;
+        }
       }
-      cur.parts.push(it.str);
+      cur.parts.push(str);
       cur.right = Math.max(cur.right, x + it.width);
       cur.x = Math.min(cur.x, x);
     }

@@ -1,10 +1,14 @@
 /// <reference lib="webworker" />
 // Runs Kokoro in a Web Worker so the page never freezes.
 import { KokoroTTS } from 'kokoro-js';
+import { env } from '@huggingface/transformers';
 import type { FromWorker, Job, ToWorker } from './tts-protocol';
 
 const MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 const SR = 24000;
+
+// CPU fallback: use most cores (needs cross-origin isolation, provided by coi-serviceworker).
+if (self.crossOriginIsolated) env.backends.onnx.wasm!.numThreads = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
 
 let tts: KokoroTTS | null = null;
 let pending: Job[] = [];
@@ -31,7 +35,11 @@ async function hasWebGPU(): Promise<boolean> {
     const gpu = (navigator as any).gpu;
     if (!gpu) return false;
     const adapter = await gpu.requestAdapter();
-    return !!adapter;
+    if (!adapter) return false;
+    // A software ("fallback") adapter is far slower than the CPU path, so skip it.
+    const info = adapter.info || {};
+    if (adapter.isFallbackAdapter || info.isFallbackAdapter || /swiftshader/i.test(`${info.vendor} ${info.architecture} ${info.description}`)) return false;
+    return true;
   } catch {
     return false;
   }

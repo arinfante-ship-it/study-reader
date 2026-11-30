@@ -102,6 +102,14 @@ export function fixPronunciation(input: string): string {
   });
   s = s.replace(/\b10\s*\^\s*\(?\s*([-−–+]?\d{1,3})\s*\)?/g, (_m, e) => (powerPhrase(e) ? powerPhrase(e) + ' ' : _m));
 
+  // Other exponents: m^2 → "m squared", x^4 → "x to the fourth"
+  s = s.replace(/([\p{L}\d)])\s*\^\s*([-−–]?)(\d{1,3})\b/gu, (_m, b, neg, n) => {
+    const k = +n;
+    if (!neg && k === 2) return `${b} squared`;
+    if (!neg && k === 3) return `${b} cubed`;
+    return `${b} to the ${neg ? 'negative ' : ''}${ordinal(k)}`;
+  });
+
   // Chemical formulas, letter by letter: CO2 → "C O 2", H2SO4 → "H 2 S O 4"
   s = s.replace(/\b[A-Z][A-Za-z0-9]{1,15}\b/g, (tok) => {
     const parts = parseFormula(tok);

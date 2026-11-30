@@ -224,6 +224,8 @@ let spans: HTMLElement[] = [];
 let activeSpan: HTMLElement | null = null;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+// Show exponents marked during extraction ("10^23") as real superscripts.
+const fmt = (s: string) => esc(s).replace(/\^([-−–+]?\d{1,3})/g, '<sup>$1</sup>');
 
 function renderColumn(b: BuiltDoc) {
   const html: string[] = [];
@@ -236,7 +238,7 @@ function renderColumn(b: BuiltDoc) {
       lastPage = p.page;
     }
     const inner: string[] = [];
-    for (let i = p.first; i <= p.last; i++) inner.push(`<span class="s" data-i="${i}">${esc(b.sentences[i].text)}</span>`);
+    for (let i = p.first; i <= p.last; i++) inner.push(`<span class="s" data-i="${i}">${fmt(b.sentences[i].text)}</span>`);
     html.push(p.heading ? `<h3>${inner.join(' ')}</h3>` : `<p>${inner.join(' ')}</p>`);
   }
   els.column.innerHTML = html.join('');
@@ -394,7 +396,7 @@ function renderVoices() {
     }
     const o = document.createElement('option');
     o.value = v.id;
-    o.textContent = player.usingBrowserVoice ? v.name : `${v.name}${v.gender ? ' · ' + v.gender : ''}${v.id === 'af_heart' ? ' (best)' : ''}`;
+    o.textContent = player.usingBrowserVoice ? v.name : `${v.name}${v.gender ? ` (${v.gender[0]})` : ''}${v.id === 'af_heart' ? ' ★' : ''}`;
     g.append(o);
   }
   sel.value = player.voice;
