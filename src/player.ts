@@ -95,7 +95,23 @@ export class Player {
     }
   }
 
+  private preferredVoice = '';
+
+  /** Try loading the natural voice again (e.g. after a failed download). */
+  retryEngine() {
+    if (this.engine.kind !== 'fallback') return;
+    const wasPlaying = this.playing;
+    this.pause();
+    speechSynthesis.cancel();
+    if (this.preferredVoice) this.voice = this.preferredVoice;
+    this.voices = [];
+    this.setEngine({ kind: 'idle' });
+    this.ensureEngine();
+    if (wasPlaying) this.play();
+  }
+
   private useFallback(reason: string) {
+    if (this.engine.kind !== 'fallback') this.preferredVoice = this.voice;
     this.worker?.terminate();
     this.worker = null;
     if (!('speechSynthesis' in window)) {

@@ -29,6 +29,7 @@ const els = {
   engineText: $('engine-text'),
   engineBar: $('engine-bar'),
   engineFill: $('engine-fill'),
+  engineRetry: $('engine-retry'),
   voiceSelect: $<HTMLSelectElement>('voice-select'),
   previewBtn: $<HTMLButtonElement>('preview-btn'),
   prevBtn: $('prev-btn'),
@@ -363,14 +364,16 @@ player.onEngine = () => {
     st.hidden = false;
     st.classList.add('warn');
     els.engineBar.hidden = true;
-    els.engineText.textContent =
-      'The natural voice couldn’t run in this browser, so your browser’s built-in voice is being used instead. It will sound more robotic. ' +
-      'For the best voice, use the latest Chrome or Edge.';
+    const network = /fetch|network|load|download|connect/i.test(e.reason);
+    els.engineText.textContent = network
+      ? 'The natural voice couldn’t be downloaded (are you offline?). Using your browser’s built-in voice for now — it will sound more robotic.'
+      : 'The natural voice can’t run in this browser, so your browser’s built-in voice is being used instead. It will sound more robotic. For the best voice, use the latest Chrome or Edge.';
+    els.engineRetry.hidden = false;
     console.warn('Fallback reason:', e.reason);
   } else {
     st.hidden = true;
   }
-  els.speed.title = '';
+  if (e.kind !== 'fallback') els.engineRetry.hidden = true;
   renderVoices();
 };
 
@@ -438,6 +441,7 @@ els.optJunk.addEventListener('change', () => {
   scrollToCurrent(false);
 });
 els.homeBtn.addEventListener('click', showHome);
+els.engineRetry.addEventListener('click', () => player.retryEngine());
 
 // ---------------- keyboard ----------------
 

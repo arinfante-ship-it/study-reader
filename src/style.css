@@ -152,6 +152,7 @@ button { cursor: pointer; }
 }
 .engine-status { max-width: 56rem; margin: 0 auto 0.5rem; font-size: 0.85rem; color: var(--muted); display: flex; flex-direction: column; gap: 0.35rem; }
 .engine-status.warn { color: var(--text); background: var(--accent-soft); padding: 0.45rem 0.75rem; border-radius: 10px; }
+.engine-status .retry { align-self: flex-start; }
 .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .bar > div { height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
 .bar.indeterminate > div { width: 30%; animation: slide 1.2s ease-in-out infinite; }
