@@ -182,9 +182,12 @@ async function openPages(title: string, pages: RawPage[]) {
     homeMessage('No readable text was found in that document.');
     return;
   }
-  const meta: db.DocMeta = existing
-    ? { ...existing, title, updatedAt: Date.now(), total: built.sentences.length }
-    : { id, title, updatedAt: Date.now(), position: 0, total: built.sentences.length };
+  // Re-opening the same file after an app update can change the extracted text (and so its id).
+  // Replace the older copy with the same name instead of adding a duplicate, and keep the place.
+  const older = existing ? undefined : (await db.listDocs()).find((d) => d.title === title);
+  if (older) await db.deleteDoc(older.id);
+  const position = Math.min((existing ?? older)?.position ?? 0, built.sentences.length - 1);
+  const meta: db.DocMeta = { id, title, updatedAt: Date.now(), position, total: built.sentences.length };
   await db.saveDoc(meta, { id, pages });
   showReader({ meta, pages, built });
 }

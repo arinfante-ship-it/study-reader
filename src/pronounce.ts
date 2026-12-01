@@ -85,23 +85,30 @@ const SYMBOLS: [RegExp, string][] = [
   [/→|⟶/g, ' yields '],
   [/⇌|⇄/g, ' is in equilibrium with '],
   [/÷/g, ' divided by '],
+  [/\s>\s/g, ' greater than '],
+  [/\s<\s/g, ' less than '],
+  [/·/g, ' '],
+  [/≡/g, ' triple bond '],
   [/√/g, ' square root of '],
   [/∞/g, ' infinity'],
   [/∑/g, ' sum of '],
   [/∫/g, ' integral of '],
-  [/α/g, 'alpha'],
-  [/β/g, 'beta'],
-  [/γ/g, 'gamma'],
-  [/λ/g, 'lambda'],
-  [/[μµ]/g, 'mu '],
-  [/π/g, 'pi'],
-  [/θ/g, 'theta'],
-  [/σ/g, 'sigma'],
+  [/α/g, ' alpha '],
+  [/β/g, ' beta '],
+  [/γ/g, ' gamma '],
+  [/λ/g, ' lambda '],
+  [/[μµ]/g, ' mu '],
+  [/π/g, ' pi '],
+  [/θ/g, ' theta '],
+  [/σ/g, ' sigma '],
   [/Ω/g, ' ohms'],
-  [/ε/g, 'epsilon'],
-  [/ρ/g, 'rho'],
-  [/φ/g, 'phi'],
-  [/ω/g, 'omega'],
+  [/ε/g, ' epsilon '],
+  [/ρ/g, ' rho '],
+  [/φ/g, ' phi '],
+  [/ω/g, ' omega '],
+  [/ν/g, ' nu '],
+  [/Σ/g, ' sum of '],
+  [/−/g, ' minus '], // the true minus sign (U+2212) only; en dashes stay dashes
 ];
 
 export function fixPronunciation(input: string): string {
@@ -116,6 +123,21 @@ export function fixPronunciation(input: string): string {
   });
   s = s.replace(/\b10\s*\^\s*\(?\s*([-−–+]?\d{1,3})\s*\)?/g, (_m, e) => (powerPhrase(e) ? powerPhrase(e) + ' ' : _m));
 
+  // Slashes: units read "per" (g/mol → "g per mol"); fractions and divisions read "over"
+  // (1/8 → "1 over 8", hc/λ → "hc over lambda"). Others ("and/or") are left alone.
+  s = s.replace(/\b(k?g|mg|m?mol|m?L|[cmnk]?m|s|k?J|K|atm|k?Pa|Hz|eV)\s*\/\s*(k?g|m?mol|m?L|[cmnk]?m|s|k?J|K|atm|k?Pa)\b/g, '$1 per $2');
+  s = s.replace(/([\d)\]])\s*\/\s*(?=[\d(√[\p{L}])/gu, '$1 over ');
+  s = s.replace(/(\p{L})\s*\/\s*(?=[α-ωΑ-Ω√(])/gu, '$1 over ');
+
+  // Ranges: "5–10" → "5 to 10", "Na–Ar" → "Na to Ar" (but "carbon–carbon" stays).
+  s = s.replace(/([\dA-Za-z])–(?=[\dA-Z])/g, '$1 to ');
+
+  // Band gap "Eg" (E with subscript g) — otherwise the voice expands it to "for example".
+  s = s.replace(/\bEg\b/g, 'E g');
+
+  // Orbital notation: "sp^3" → "S P 3", "4s^2" → "4 S 2" (electron counts, not powers)
+  s = s.replace(/\b(\d?)(sp|[spdf])\^(\d{1,2})(?![\d.])/g, (_m, n, orb, k) => `${n ? n + ' ' : ''}${orb.toUpperCase().split('').join(' ')} ${k} `);
+
   // Other exponents: m^2 → "m squared", x^4 → "x to the fourth"
   s = s.replace(/([\p{L}\d)])\s*\^\s*([-−–]?)(\d{1,3})\b/gu, (_m, b, neg, n) => {
     const k = +n;
@@ -129,6 +151,9 @@ export function fixPronunciation(input: string): string {
     const parts = parseFormula(tok);
     return parts ? speakFormula(parts) : tok;
   });
+
+  // "C ≡ C triple bond" / "C = C double bond": the words already name the bond.
+  s = s.replace(/\s*[≡=]\s*(?=[A-Z][a-z]?\s+(?:triple|double) bond)/g, ' ');
 
   s = s.replace(/(\d)\s*×\s*(\d)/g, '$1 times $2');
   s = s.replace(/×/g, ' times ');
